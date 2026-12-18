@@ -64,6 +64,16 @@ func TestServiceTable(t *testing.T) {
 			EnvVar:     "RHOMBUS_INTEGRATIONS_ENDPOINT_URL",
 			ProfileKey: "integrations_endpoint_url",
 		},
+		{
+			Name: "billing",
+			Prefixes: []string{"/api/billing/subscription", "/api/customer", "/api/invoice", "/api/license",
+				"/api/export/deviceLicenses"},
+			USEndpoint: "https://api-billing.rhombussystems.com",
+			EUEndpoint: "https://api-billing.eu.rhombussystems.com",
+			Flag:       "billing-endpoint-url",
+			EnvVar:     "RHOMBUS_BILLING_ENDPOINT_URL",
+			ProfileKey: "billing_endpoint_url",
+		},
 	}
 	if len(Services) != len(want) {
 		t.Fatalf("len(Services) = %d, want %d", len(Services), len(want))
@@ -100,6 +110,10 @@ func TestServiceEndpointForRegion(t *testing.T) {
 		{IntegrationsService, RegionEU, "https://api-integrations.eu.rhombussystems.com"},
 		{IntegrationsService, "", "https://api-integrations.rhombussystems.com"},
 		{IntegrationsService, "ap", "https://api-integrations.rhombussystems.com"},
+		{BillingService, RegionUS, "https://api-billing.rhombussystems.com"},
+		{BillingService, RegionEU, "https://api-billing.eu.rhombussystems.com"},
+		{BillingService, "", "https://api-billing.rhombussystems.com"},
+		{BillingService, "ap", "https://api-billing.rhombussystems.com"},
 	} {
 		if got := tc.svc.EndpointForRegion(tc.region); got != tc.want {
 			t.Errorf("%s.EndpointForRegion(%q) = %q, want %q", tc.svc.Name, tc.region, got, tc.want)
@@ -173,6 +187,33 @@ func TestServiceServes(t *testing.T) {
 		{"/api/integrations/accessControlV2/x", "integrations"},
 		{"/api/integrations/accesscontrol/x", "integrations"},
 
+		{"/api/customer/getCurrentUser", "billing"},
+		{"/api/customer/updateCurrentUserNotificationSettings", "billing"},
+		{"/api/customer", "billing"},
+		{"/api/license/getLicenses", "billing"},
+		{"/api/license/claimkey/getClaimKey", "billing"},
+		{"/api/license", "billing"},
+		{"/api/invoice/getInvoices", "billing"},
+		{"/api/invoice", "billing"},
+		{"/api/billing/subscription/getSubscription", "billing"},
+		{"/api/billing/subscription", "billing"},
+		{"/api/export/deviceLicenses", "billing"},
+		{"/api/export/deviceLicenses/x", "billing"},
+		{"/api/customers/x", ""},
+		{"/api/Customer/getCurrentUser", ""},
+		{"/api/licenses/x", ""},
+		{"/api/invoices/x", ""},
+		{"/api/billing", ""},
+		{"/api/billing/getPlans", ""},
+		{"/api/billing/subscriptions/x", ""},
+		{"/api/camera/license/x", ""},
+		// Only the device licenses export is billing's: the rest of /api/export stays on the main endpoint.
+		{"/api/export", ""},
+		{"/api/export/users", ""},
+		{"/api/export/audit", ""},
+		{"/api/export/deviceLicensesV2", ""},
+		{"/api/export/devicelicenses", ""},
+
 		{"/api/camera/getMinimalCameraStateList", ""},
 		{"", ""},
 	} {
@@ -187,6 +228,28 @@ func TestServiceServes(t *testing.T) {
 			t.Errorf("%q served by %v, want main endpoint", tc.path, served)
 		case tc.want != "" && (len(served) != 1 || served[0] != tc.want):
 			t.Errorf("%q served by %v, want only %s", tc.path, served, tc.want)
+		}
+	}
+}
+
+// No path is served by two services, so ServiceEndpointFor, which takes the first service that serves a path, never
+// depends on the order of Services: each service's own prefixes, and the paths below them, are served by that service
+// alone. A prefix nested under another service's (e.g. a "/api/export" service next to billing's
+// "/api/export/deviceLicenses") fails here unless the outer service Excludes it.
+func TestServicePrefixesDisjoint(t *testing.T) {
+	for _, owner := range Services {
+		for _, p := range owner.Prefixes {
+			for _, path := range []string{p, p + "/x"} {
+				var served []string
+				for _, s := range Services {
+					if s.Serves(path) {
+						served = append(served, s.Name)
+					}
+				}
+				if len(served) != 1 || served[0] != owner.Name {
+					t.Errorf("%q (%s prefix %q) served by %v, want only %s", path, owner.Name, p, served, owner.Name)
+				}
+			}
 		}
 	}
 }
@@ -357,7 +420,7 @@ func TestServiceEndpointNamedProfile(t *testing.T) {
 
 func TestServiceEndpointFor(t *testing.T) {
 	cfg := Config{ServiceEndpoints: map[string]string{"component": "https://c.example", "search": "https://s.example",
-		"guest": "https://g.example", "integrations": "https://i.example"}}
+		"guest": "https://g.example", "integrations": "https://i.example", "billing": "https://b.example"}}
 	for _, tc := range []struct{ path, want string }{
 		{"/api/component/findAccessControlledDoors", "https://c.example"},
 		{"/api/search/searchLicensePlates", "https://s.example"},
@@ -368,7 +431,14 @@ func TestServiceEndpointFor(t *testing.T) {
 		{"/api/integrations/getOrgIntegrationsV2", "https://i.example"},
 		{"/api/boulevard/unlock", "https://i.example"},
 		{"/api/integrations/accessControl/getKisiDoors", ""}, // excluded: main endpoint
-		{"/api/robot/getConfig", ""},                         // no robot endpoint resolved
+		{"/api/customer/getCurrentUser", "https://b.example"},
+		{"/api/license/getLicenses", "https://b.example"},
+		{"/api/invoice/getInvoices", "https://b.example"},
+		{"/api/billing/subscription/getSubscription", "https://b.example"},
+		{"/api/export/deviceLicenses", "https://b.example"},
+		{"/api/export/deviceLicenses/x", "https://b.example"},
+		{"/api/export/users", ""},    // not billing's: main endpoint
+		{"/api/robot/getConfig", ""}, // no robot endpoint resolved
 		{"/api/camera/getMinimalCameraStateList", ""},
 	} {
 		if got := cfg.ServiceEndpointFor(tc.path); got != tc.want {
@@ -390,6 +460,7 @@ func TestIsServiceFlag(t *testing.T) {
 		{"robot-endpoint-url", true},
 		{"guest-endpoint-url", true},
 		{"integrations-endpoint-url", true},
+		{"billing-endpoint-url", true},
 		{"endpoint-url", false},
 		{"license-plate", false},
 	} {
@@ -409,6 +480,7 @@ func TestServiceFlagUsage(t *testing.T) {
 		{SearchService, "Override endpoint URL for /api/search* and /api/eventSearchV2* calls (default: the region's search host)"},
 		{GuestService, "Override endpoint URL for /api/guestmanagement*, /api/guestExternal* and /api/kiosk* calls (default: the region's guest host)"},
 		{IntegrationsService, "Override endpoint URL for /api/integrations* and /api/boulevard* calls except /api/integrations/accessControl* (default: the region's integrations host)"},
+		{BillingService, "Override endpoint URL for /api/billing/subscription*, /api/customer*, /api/invoice*, /api/license* and /api/export/deviceLicenses* calls (default: the region's billing host)"},
 	} {
 		if got := tc.svc.FlagUsage(); got != tc.want {
 			t.Errorf("%s.FlagUsage() = %q, want %q", tc.svc.Name, got, tc.want)

@@ -80,9 +80,24 @@ var (
 		EnvVar:     "RHOMBUS_INTEGRATIONS_ENDPOINT_URL",
 		ProfileKey: "integrations_endpoint_url",
 	}
+	BillingService = Service{
+		Name: "billing",
+		// Only the device licenses export is billing's: the rest of
+		// /api/export stays on the main API.
+		Prefixes: []string{"/api/billing/subscription", "/api/customer", "/api/invoice", "/api/license",
+			"/api/export/deviceLicenses"},
+		USEndpoint: "https://api-billing.rhombussystems.com",
+		EUEndpoint: "https://api-billing.eu.rhombussystems.com",
+		Flag:       "billing-endpoint-url",
+		EnvVar:     "RHOMBUS_BILLING_ENDPOINT_URL",
+		ProfileKey: "billing_endpoint_url",
+	}
 
-	// Services lists every service the CLI calls at its own host.
-	Services = []Service{ComponentService, SearchService, RobotService, GuestService, IntegrationsService}
+	// Services lists every service the CLI calls at its own host. No path is
+	// served by two of them (TestServicePrefixesDisjoint), so the order does
+	// not matter to ServiceEndpointFor.
+	Services = []Service{ComponentService, SearchService, RobotService, GuestService, IntegrationsService,
+		BillingService}
 )
 
 // Serves reports whether path is one of the service's paths: under one of its
@@ -145,7 +160,8 @@ func IsServiceFlag(name string) bool {
 
 // ServiceEndpointFor returns the host for a call to path when a service in
 // Services serves it and has a resolved endpoint, or "" when the call goes to
-// EndpointURL.
+// EndpointURL. It takes the first service that serves path, which is the only
+// one: services' paths never overlap.
 func (c Config) ServiceEndpointFor(path string) string {
 	for _, s := range Services {
 		if s.Serves(path) {

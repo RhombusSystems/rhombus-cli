@@ -16,11 +16,12 @@ const (
 	robotHost        = "https://api-robot.example"
 	guestHost        = "https://api-guest.example"
 	integrationsHost = "https://api-integrations.example"
+	billingHost      = "https://api-billing.example"
 )
 
 func allServices() map[string]string {
 	return map[string]string{"component": componentHost, "search": searchHost, "robot": robotHost, "guest": guestHost,
-		"integrations": integrationsHost}
+		"integrations": integrationsHost, "billing": billingHost}
 }
 
 func TestBaseURLRoutesServiceCalls(t *testing.T) {
@@ -48,6 +49,13 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		boulevard     = "/api/boulevard/unlock"
 		kisiDoors     = "/api/integrations/accessControl/getKisiDoors"
 		kiosk         = "/api/kiosk/updateKiosk"
+		currentUser   = "/api/customer/getCurrentUser"
+		licenses      = "/api/license/getLicenses"
+		claimKey      = "/api/license/claimkey/getClaimKey"
+		invoice       = "/api/invoice/getInvoices"
+		subscription  = "/api/billing/subscription/getSubscription"
+		deviceLicExp  = "/api/export/deviceLicenses"
+		usersExport   = "/api/export/users"
 		cameras       = "/api/camera/getMinimalCameraStateList"
 		v1EventSearch = "/api/eventSearch/getEventSeekpoints"
 	)
@@ -76,6 +84,18 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"integrations call with OAuth", oauth, orgIntegs, integrationsHost},
 		{"accessControl integrations stay on main", token, kisiDoors, mainHost},
 		{"accessControl integrations stay on main with OAuth", oauth, kisiDoors, mainHost},
+		{"customer call", token, currentUser, billingHost},
+		{"license call", token, licenses, billingHost},
+		{"license sub-resource call", token, claimKey, billingHost},
+		{"invoice call", token, invoice, billingHost},
+		{"billing subscription call", token, subscription, billingHost},
+		{"device licenses export", token, deviceLicExp, billingHost},
+		{"device licenses export sub-path", token, deviceLicExp + "/x", billingHost},
+		{"customer call with OAuth", oauth, currentUser, billingHost},
+		{"device licenses export with OAuth", oauth, deviceLicExp, billingHost},
+		{"other export stays on main", token, usersExport, mainHost},
+		{"export root stays on main", token, "/api/export", mainHost},
+		{"other billing path stays on main", token, "/api/billing/getPlans", mainHost},
 		{"non-service call", token, cameras, mainHost},
 		{"eventSearch v1 stays on main", token, v1EventSearch, mainHost},
 
@@ -95,6 +115,14 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"integrations look-alike", token, "/api/integrationsV2/x", mainHost},
 		{"case-sensitive integrations", token, "/api/Integrations/getOrgIntegrationsV2", mainHost},
 		{"accessControl look-alike is integrations'", token, "/api/integrations/accessControlV2/x", integrationsHost},
+		{"customer look-alike", token, "/api/customers/x", mainHost},
+		{"case-sensitive customer", token, "/api/Customer/getCurrentUser", mainHost},
+		{"license look-alike", token, "/api/licenseKeys/x", mainHost},
+		{"invoice look-alike", token, "/api/invoices/x", mainHost},
+		{"billing subscription look-alike", token, "/api/billing/subscriptions/x", mainHost},
+		{"device licenses export look-alike", token, "/api/export/deviceLicensesV2", mainHost},
+		{"case-sensitive device licenses export", token, "/api/export/devicelicenses", mainHost},
+		{"license segment not at the start", token, "/api/camera/license/x", mainHost},
 
 		// No endpoint resolved for the service: its calls stay on the main endpoint.
 		{"no component endpoint", noServices, door, mainHost},
@@ -105,11 +133,14 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"no guest endpoint, kiosk", noServices, kiosk, mainHost},
 		{"no integrations endpoint", noServices, orgIntegs, mainHost},
 		{"no integrations endpoint, boulevard", noServices, boulevard, mainHost},
+		{"no billing endpoint", noServices, currentUser, mainHost},
+		{"no billing endpoint, device licenses export", noServices, deviceLicExp, mainHost},
 		{"only search resolved: search", searchOnly, plates, searchHost},
 		{"only search resolved: component", searchOnly, door, mainHost},
 		{"only search resolved: robot", searchOnly, robotConfig, mainHost},
 		{"only search resolved: guest", searchOnly, kiosk, mainHost},
 		{"only search resolved: integrations", searchOnly, orgIntegs, mainHost},
+		{"only search resolved: billing", searchOnly, licenses, mainHost},
 
 		// A client certificate keeps every call on the main endpoint.
 		{"client certificate, component", cert, door, mainHost},
@@ -122,12 +153,15 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"client certificate, kiosk", cert, kiosk, mainHost},
 		{"client certificate, integrations", cert, orgIntegs, mainHost},
 		{"client certificate, boulevard", cert, boulevard, mainHost},
+		{"client certificate, customer", cert, currentUser, mainHost},
+		{"client certificate, device licenses export", cert, deviceLicExp, mainHost},
 		{"client certificate, non-service", cert, cameras, mainHost},
 		{"cert auth type without cert files, component", certTypeNoFiles, door, componentHost},
 		{"cert auth type without cert files, search", certTypeNoFiles, plates, searchHost},
 		{"cert auth type without cert files, robot", certTypeNoFiles, robotConfig, robotHost},
 		{"cert auth type without cert files, guest", certTypeNoFiles, kiosk, guestHost},
 		{"cert auth type without cert files, integrations", certTypeNoFiles, orgIntegs, integrationsHost},
+		{"cert auth type without cert files, billing", certTypeNoFiles, licenses, billingHost},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := baseURL(tc.cfg, tc.path); got != tc.want {
@@ -150,15 +184,15 @@ func TestAPICallSendsServiceCallsToServiceHosts(t *testing.T) {
 			_, _ = w.Write([]byte(`{}`))
 		}))
 	}
-	mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv := server("main"), server("component"),
-		server("search"), server("robot"), server("guest"), server("integrations")
-	for _, s := range []*httptest.Server{mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv} {
+	mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv := server("main"),
+		server("component"), server("search"), server("robot"), server("guest"), server("integrations"), server("billing")
+	for _, s := range []*httptest.Server{mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv} {
 		defer s.Close()
 	}
 
 	direct := config.Config{AuthType: config.AuthTypeToken, ApiKey: "key-1", EndpointURL: mainSrv.URL,
 		ServiceEndpoints: map[string]string{"component": componentSrv.URL, "search": searchSrv.URL, "robot": robotSrv.URL,
-			"guest": guestSrv.URL, "integrations": integrationsSrv.URL}}
+			"guest": guestSrv.URL, "integrations": integrationsSrv.URL, "billing": billingSrv.URL}}
 	fallback := config.Config{AuthType: config.AuthTypeToken, ApiKey: "key-1", EndpointURL: mainSrv.URL}
 
 	for _, tc := range []struct {
@@ -178,12 +212,17 @@ func TestAPICallSendsServiceCallsToServiceHosts(t *testing.T) {
 		{"integrations call", direct, "/api/integrations/getOrgIntegrationsV2", "integrations"},
 		{"boulevard call", direct, "/api/boulevard/unlock", "integrations"},
 		{"accessControl integrations call", direct, "/api/integrations/accessControl/getKisiDoors", "main"},
+		{"customer call", direct, "/api/customer/getCurrentUser", "billing"},
+		{"license call", direct, "/api/license/getLicenses", "billing"},
+		{"device licenses export call", direct, "/api/export/deviceLicenses", "billing"},
+		{"other export call", direct, "/api/export/users", "main"},
 		{"non-service call", direct, "/api/camera/getMinimalCameraStateList", "main"},
 		{"component call without service endpoints", fallback, "/api/component/findAccessControlledDoors", "main"},
 		{"search call without service endpoints", fallback, "/api/search/searchLicensePlates", "main"},
 		{"robot call without service endpoints", fallback, "/api/robot/getConfig", "main"},
 		{"guest call without service endpoints", fallback, "/api/kiosk/updateKiosk", "main"},
 		{"integrations call without service endpoints", fallback, "/api/integrations/getOrgIntegrationsV2", "main"},
+		{"billing call without service endpoints", fallback, "/api/customer/getCurrentUser", "main"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mu.Lock()
