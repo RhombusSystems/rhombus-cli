@@ -92,12 +92,29 @@ var (
 		EnvVar:     "RHOMBUS_BILLING_ENDPOINT_URL",
 		ProfileKey: "billing_endpoint_url",
 	}
+	DevicesService = Service{
+		Name: "devices",
+		// Of /api/device only health and label are devices', and of
+		// /api/export only these nine exports: the rest of /api/device and
+		// /api/export (billing's /api/export/deviceLicenses included) is not.
+		Prefixes: []string{"/api/ble", "/api/button", "/api/climate", "/api/device/health", "/api/device/label",
+			"/api/deviceconfig", "/api/ethernettester", "/api/network", "/api/occupancy", "/api/proximity",
+			"/api/relay", "/api/sensors", "/api/tvos", "/api/export/climateEvents",
+			"/api/export/environmentalGatewayEvents", "/api/export/doorEvents", "/api/export/motionEvents",
+			"/api/export/proximityEvents", "/api/export/proximityLocomotionEvents", "/api/export/uptime",
+			"/api/export/diagnostic", "/api/export/inventory"},
+		USEndpoint: "https://api-devices.rhombussystems.com",
+		EUEndpoint: "https://api-devices.eu.rhombussystems.com",
+		Flag:       "devices-endpoint-url",
+		EnvVar:     "RHOMBUS_DEVICES_ENDPOINT_URL",
+		ProfileKey: "devices_endpoint_url",
+	}
 
 	// Services lists every service the CLI calls at its own host. No path is
 	// served by two of them (TestServicePrefixesDisjoint), so the order does
 	// not matter to ServiceEndpointFor.
 	Services = []Service{ComponentService, SearchService, RobotService, GuestService, IntegrationsService,
-		BillingService}
+		BillingService, DevicesService}
 )
 
 // Serves reports whether path is one of the service's paths: under one of its

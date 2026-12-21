@@ -17,11 +17,12 @@ const (
 	guestHost        = "https://api-guest.example"
 	integrationsHost = "https://api-integrations.example"
 	billingHost      = "https://api-billing.example"
+	devicesHost      = "https://api-devices.example"
 )
 
 func allServices() map[string]string {
 	return map[string]string{"component": componentHost, "search": searchHost, "robot": robotHost, "guest": guestHost,
-		"integrations": integrationsHost, "billing": billingHost}
+		"integrations": integrationsHost, "billing": billingHost, "devices": devicesHost}
 }
 
 func TestBaseURLRoutesServiceCalls(t *testing.T) {
@@ -56,6 +57,12 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		subscription  = "/api/billing/subscription/getSubscription"
 		deviceLicExp  = "/api/export/deviceLicenses"
 		usersExport   = "/api/export/users"
+		relays        = "/api/relay/getRelays"
+		climate       = "/api/climate/getClimateEventsForSensor"
+		deviceHealth  = "/api/device/health/getDeviceHealthTracking"
+		deviceLabel   = "/api/device/label/addDeviceLabel"
+		uptimeExport  = "/api/export/uptime"
+		invExport     = "/api/export/inventory"
 		cameras       = "/api/camera/getMinimalCameraStateList"
 		v1EventSearch = "/api/eventSearch/getEventSeekpoints"
 	)
@@ -96,6 +103,34 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"other export stays on main", token, usersExport, mainHost},
 		{"export root stays on main", token, "/api/export", mainHost},
 		{"other billing path stays on main", token, "/api/billing/getPlans", mainHost},
+		{"relay call", token, relays, devicesHost},
+		{"climate call", token, climate, devicesHost},
+		{"ble call", token, "/api/ble/getBleDevices", devicesHost},
+		{"button call", token, "/api/button/getButtonEventsForButton", devicesHost},
+		{"deviceconfig call", token, "/api/deviceconfig/getFacetedConfig", devicesHost},
+		{"ethernettester call", token, "/api/ethernettester/x", devicesHost},
+		{"network call", token, "/api/network/x", devicesHost},
+		{"occupancy call", token, "/api/occupancy/getOccupancyEventsForSensor", devicesHost},
+		{"proximity call", token, "/api/proximity/getLocomotionEventsForTag", devicesHost},
+		{"sensors call", token, "/api/sensors/getFootageSensorSeekpointsForSensor", devicesHost},
+		{"tvos call", token, "/api/tvos/getTvOsConfigs", devicesHost},
+		{"device health call", token, deviceHealth, devicesHost},
+		{"device label call", token, deviceLabel, devicesHost},
+		{"uptime export", token, uptimeExport, devicesHost},
+		{"inventory export", token, invExport, devicesHost},
+		{"climate events export", token, "/api/export/climateEvents", devicesHost},
+		{"environmental gateway events export", token, "/api/export/environmentalGatewayEvents", devicesHost},
+		{"door events export", token, "/api/export/doorEvents", devicesHost},
+		{"motion events export", token, "/api/export/motionEvents", devicesHost},
+		{"proximity events export", token, "/api/export/proximityEvents", devicesHost},
+		{"proximity locomotion events export", token, "/api/export/proximityLocomotionEvents", devicesHost},
+		{"diagnostic export", token, "/api/export/diagnostic", devicesHost},
+		{"relay call with OAuth", oauth, relays, devicesHost},
+		{"uptime export with OAuth", oauth, uptimeExport, devicesHost},
+		{"other device path stays on main", token, "/api/device/getDevices", mainHost},
+		{"device root stays on main", token, "/api/device", mainHost},
+		{"people count export stays on main", token, "/api/export/peopleCountEvents", mainHost},
+		{"device licenses export stays billing's", token, deviceLicExp, billingHost},
 		{"non-service call", token, cameras, mainHost},
 		{"eventSearch v1 stays on main", token, v1EventSearch, mainHost},
 
@@ -123,6 +158,15 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"device licenses export look-alike", token, "/api/export/deviceLicensesV2", mainHost},
 		{"case-sensitive device licenses export", token, "/api/export/devicelicenses", mainHost},
 		{"license segment not at the start", token, "/api/camera/license/x", mainHost},
+		{"deviceconfig look-alike", token, "/api/deviceconfigV2/x", mainHost},
+		{"relay look-alike", token, "/api/relays/x", mainHost},
+		{"sensors look-alike", token, "/api/sensor/x", mainHost},
+		{"case-sensitive climate", token, "/api/Climate/x", mainHost},
+		{"device health look-alike", token, "/api/device/healthV2/x", mainHost},
+		{"device label look-alike", token, "/api/device/labels/x", mainHost},
+		{"uptime export look-alike", token, "/api/export/uptimeV2", mainHost},
+		{"case-sensitive door events export", token, "/api/export/doorevents", mainHost},
+		{"relay segment not at the start", token, "/api/camera/relay/x", mainHost},
 
 		// No endpoint resolved for the service: its calls stay on the main endpoint.
 		{"no component endpoint", noServices, door, mainHost},
@@ -135,12 +179,16 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"no integrations endpoint, boulevard", noServices, boulevard, mainHost},
 		{"no billing endpoint", noServices, currentUser, mainHost},
 		{"no billing endpoint, device licenses export", noServices, deviceLicExp, mainHost},
+		{"no devices endpoint", noServices, relays, mainHost},
+		{"no devices endpoint, device health", noServices, deviceHealth, mainHost},
+		{"no devices endpoint, uptime export", noServices, uptimeExport, mainHost},
 		{"only search resolved: search", searchOnly, plates, searchHost},
 		{"only search resolved: component", searchOnly, door, mainHost},
 		{"only search resolved: robot", searchOnly, robotConfig, mainHost},
 		{"only search resolved: guest", searchOnly, kiosk, mainHost},
 		{"only search resolved: integrations", searchOnly, orgIntegs, mainHost},
 		{"only search resolved: billing", searchOnly, licenses, mainHost},
+		{"only search resolved: devices", searchOnly, relays, mainHost},
 
 		// A client certificate keeps every call on the main endpoint.
 		{"client certificate, component", cert, door, mainHost},
@@ -155,6 +203,9 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"client certificate, boulevard", cert, boulevard, mainHost},
 		{"client certificate, customer", cert, currentUser, mainHost},
 		{"client certificate, device licenses export", cert, deviceLicExp, mainHost},
+		{"client certificate, relay", cert, relays, mainHost},
+		{"client certificate, device label", cert, deviceLabel, mainHost},
+		{"client certificate, inventory export", cert, invExport, mainHost},
 		{"client certificate, non-service", cert, cameras, mainHost},
 		{"cert auth type without cert files, component", certTypeNoFiles, door, componentHost},
 		{"cert auth type without cert files, search", certTypeNoFiles, plates, searchHost},
@@ -162,6 +213,7 @@ func TestBaseURLRoutesServiceCalls(t *testing.T) {
 		{"cert auth type without cert files, guest", certTypeNoFiles, kiosk, guestHost},
 		{"cert auth type without cert files, integrations", certTypeNoFiles, orgIntegs, integrationsHost},
 		{"cert auth type without cert files, billing", certTypeNoFiles, licenses, billingHost},
+		{"cert auth type without cert files, devices", certTypeNoFiles, relays, devicesHost},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := baseURL(tc.cfg, tc.path); got != tc.want {
@@ -184,15 +236,17 @@ func TestAPICallSendsServiceCallsToServiceHosts(t *testing.T) {
 			_, _ = w.Write([]byte(`{}`))
 		}))
 	}
-	mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv := server("main"),
-		server("component"), server("search"), server("robot"), server("guest"), server("integrations"), server("billing")
-	for _, s := range []*httptest.Server{mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv} {
+	mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv, devicesSrv := server("main"),
+		server("component"), server("search"), server("robot"), server("guest"), server("integrations"), server("billing"),
+		server("devices")
+	for _, s := range []*httptest.Server{mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv,
+		devicesSrv} {
 		defer s.Close()
 	}
 
 	direct := config.Config{AuthType: config.AuthTypeToken, ApiKey: "key-1", EndpointURL: mainSrv.URL,
 		ServiceEndpoints: map[string]string{"component": componentSrv.URL, "search": searchSrv.URL, "robot": robotSrv.URL,
-			"guest": guestSrv.URL, "integrations": integrationsSrv.URL, "billing": billingSrv.URL}}
+			"guest": guestSrv.URL, "integrations": integrationsSrv.URL, "billing": billingSrv.URL, "devices": devicesSrv.URL}}
 	fallback := config.Config{AuthType: config.AuthTypeToken, ApiKey: "key-1", EndpointURL: mainSrv.URL}
 
 	for _, tc := range []struct {
@@ -216,6 +270,10 @@ func TestAPICallSendsServiceCallsToServiceHosts(t *testing.T) {
 		{"license call", direct, "/api/license/getLicenses", "billing"},
 		{"device licenses export call", direct, "/api/export/deviceLicenses", "billing"},
 		{"other export call", direct, "/api/export/users", "main"},
+		{"relay call", direct, "/api/relay/getRelays", "devices"},
+		{"device health call", direct, "/api/device/health/getDeviceHealthTracking", "devices"},
+		{"uptime export call", direct, "/api/export/uptime", "devices"},
+		{"other device call", direct, "/api/device/getDevices", "main"},
 		{"non-service call", direct, "/api/camera/getMinimalCameraStateList", "main"},
 		{"component call without service endpoints", fallback, "/api/component/findAccessControlledDoors", "main"},
 		{"search call without service endpoints", fallback, "/api/search/searchLicensePlates", "main"},
@@ -223,6 +281,7 @@ func TestAPICallSendsServiceCallsToServiceHosts(t *testing.T) {
 		{"guest call without service endpoints", fallback, "/api/kiosk/updateKiosk", "main"},
 		{"integrations call without service endpoints", fallback, "/api/integrations/getOrgIntegrationsV2", "main"},
 		{"billing call without service endpoints", fallback, "/api/customer/getCurrentUser", "main"},
+		{"devices call without service endpoints", fallback, "/api/relay/getRelays", "main"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mu.Lock()
