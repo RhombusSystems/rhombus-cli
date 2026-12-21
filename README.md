@@ -82,6 +82,7 @@ Prompts for an API key, output format, and endpoint URL. Useful when you already
 | `RHOMBUS_GUEST_ENDPOINT_URL` | Endpoint override for `/api/guestmanagement*`, `/api/guestExternal*` and `/api/kiosk*` calls (see [Service endpoints](#service-endpoints)) |
 | `RHOMBUS_INTEGRATIONS_ENDPOINT_URL` | Endpoint override for `/api/integrations*` (except `/api/integrations/accessControl*`) and `/api/boulevard*` calls (see [Service endpoints](#service-endpoints)) |
 | `RHOMBUS_BILLING_ENDPOINT_URL` | Endpoint override for `/api/billing/subscription*`, `/api/customer*`, `/api/invoice*`, `/api/license*` and `/api/export/deviceLicenses*` calls (see [Service endpoints](#service-endpoints)) |
+| `RHOMBUS_DEVICES_ENDPOINT_URL` | Endpoint override for `/api/ble*`, `/api/button*`, `/api/climate*`, `/api/device/health*`, `/api/device/label*`, `/api/deviceconfig*`, `/api/ethernettester*`, `/api/network*`, `/api/occupancy*`, `/api/proximity*`, `/api/relay*`, `/api/sensors*`, `/api/tvos*`, `/api/export/climateEvents*`, `/api/export/environmentalGatewayEvents*`, `/api/export/doorEvents*`, `/api/export/motionEvents*`, `/api/export/proximityEvents*`, `/api/export/proximityLocomotionEvents*`, `/api/export/uptime*`, `/api/export/diagnostic*` and `/api/export/inventory*` calls (see [Service endpoints](#service-endpoints)) |
 
 ### Service endpoints
 
@@ -95,8 +96,9 @@ Some API services run apart from the main API, and the CLI calls their own hosts
 | guest | `/api/guestmanagement*`, `/api/guestExternal*`, `/api/kiosk*` | `rhombus guest-management-kiosk` | `https://api-guest.rhombussystems.com` | `https://api-guest.eu.rhombussystems.com` |
 | integrations | `/api/integrations*` except `/api/integrations/accessControl*`, `/api/boulevard*` | `rhombus integrations`, `rhombus org-integrations`, `rhombus webhook-integrations`, `rhombus storage-integrations`, `rhombus iot-integrations`, `rhombus service-management-integrations`, `rhombus incident-management-integrations` | `https://api-integrations.rhombussystems.com` | `https://api-integrations.eu.rhombussystems.com` |
 | billing | `/api/billing/subscription*`, `/api/customer*`, `/api/invoice*`, `/api/license*`, `/api/export/deviceLicenses*` | `rhombus license`, `rhombus claimkey`, `rhombus customer`, `rhombus user update-current-user-notification-settings`, `rhombus export export-device-licenses` | `https://api-billing.rhombussystems.com` | `https://api-billing.eu.rhombussystems.com` |
+| devices | `/api/ble*`, `/api/button*`, `/api/climate*`, `/api/device/health*`, `/api/device/label*`, `/api/deviceconfig*`, `/api/ethernettester*`, `/api/network*`, `/api/occupancy*`, `/api/proximity*`, `/api/relay*`, `/api/sensors*`, `/api/tvos*`, `/api/export/climateEvents*`, `/api/export/environmentalGatewayEvents*`, `/api/export/doorEvents*`, `/api/export/motionEvents*`, `/api/export/proximityEvents*`, `/api/export/proximityLocomotionEvents*`, `/api/export/uptime*`, `/api/export/diagnostic*`, `/api/export/inventory*` | `rhombus ble`, `rhombus button`, `rhombus climate`, `rhombus device-config`, `rhombus device-health`, `rhombus device-label`, `rhombus occupancy`, `rhombus proximity`, `rhombus relay`, `rhombus sensor`, `rhombus tvos-config`, `rhombus export` (`export-climate-events`, `export-environmental-gateway-events`, `export-door-events`, `export-motion-events`, `export-proximity-events`, `export-proximity-locomotion-events`, `export-uptime`, `export-diagnostic`, `export-inventory`) | `https://api-devices.rhombussystems.com` | `https://api-devices.eu.rhombussystems.com` |
 
-Paths match on whole segments: `/api/search/...` goes to the search host, `/api/searchFoo/...` does not. The access control integrations (`/api/integrations/accessControl/...`: `rhombus access-control-integrations`, `rhombus access-control`) are not the integrations service's and stay on the main endpoint, and of `/api/export/...` only the device licenses export (`rhombus export export-device-licenses`) is billing's: the other exports stay on the main endpoint. Override a service's host with its flag, environment variable, or key in the profile's section of `~/.rhombus/config` (in that order of precedence):
+Paths match on whole segments: `/api/search/...` goes to the search host, `/api/searchFoo/...` does not. The access control integrations (`/api/integrations/accessControl/...`: `rhombus access-control-integrations`, `rhombus access-control`) are not the integrations service's and stay on the main endpoint, of `/api/export/...` only the device licenses export (`rhombus export export-device-licenses`) is billing's and only the nine exports listed above are devices': the other exports (`export-users`, `export-audit`, `export-people-count-events`, ...) stay on the main endpoint, and of `/api/device/...` only `/api/device/health/...` and `/api/device/label/...` are devices'. Override a service's host with its flag, environment variable, or key in the profile's section of `~/.rhombus/config` (in that order of precedence):
 
 | Service | Flag | Environment variable | Profile key |
 |---|---|---|---|
@@ -106,6 +108,7 @@ Paths match on whole segments: `/api/search/...` goes to the search host, `/api/
 | guest | `--guest-endpoint-url` | `RHOMBUS_GUEST_ENDPOINT_URL` | `guest_endpoint_url` |
 | integrations | `--integrations-endpoint-url` | `RHOMBUS_INTEGRATIONS_ENDPOINT_URL` | `integrations_endpoint_url` |
 | billing | `--billing-endpoint-url` | `RHOMBUS_BILLING_ENDPOINT_URL` | `billing_endpoint_url` |
+| devices | `--devices-endpoint-url` | `RHOMBUS_DEVICES_ENDPOINT_URL` | `devices_endpoint_url` |
 
 A service's calls use the main endpoint instead when:
 
@@ -142,6 +145,7 @@ rhombus <command> [subcommand] [flags]
 --guest-endpoint-url string      Override the endpoint for /api/guestmanagement*, /api/guestExternal* and /api/kiosk* calls
 --integrations-endpoint-url string  Override the endpoint for /api/integrations* and /api/boulevard* calls except /api/integrations/accessControl*
 --billing-endpoint-url string    Override the endpoint for /api/billing/subscription*, /api/customer*, /api/invoice*, /api/license* and /api/export/deviceLicenses* calls
+--devices-endpoint-url string    Override the endpoint for /api/ble*, /api/button*, /api/climate*, /api/device/health*, /api/device/label*, /api/deviceconfig*, /api/ethernettester*, /api/network*, /api/occupancy*, /api/proximity*, /api/relay*, /api/sensors*, /api/tvos*, /api/export/climateEvents*, /api/export/environmentalGatewayEvents*, /api/export/doorEvents*, /api/export/motionEvents*, /api/export/proximityEvents*, /api/export/proximityLocomotionEvents*, /api/export/uptime*, /api/export/diagnostic* and /api/export/inventory* calls
 --partner-org string             Client org name or UUID (partner accounts)
 --verbose                        Print full HTTP request and response details
 ```

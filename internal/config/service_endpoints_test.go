@@ -74,6 +74,20 @@ func TestServiceTable(t *testing.T) {
 			EnvVar:     "RHOMBUS_BILLING_ENDPOINT_URL",
 			ProfileKey: "billing_endpoint_url",
 		},
+		{
+			Name: "devices",
+			Prefixes: []string{"/api/ble", "/api/button", "/api/climate", "/api/device/health", "/api/device/label",
+				"/api/deviceconfig", "/api/ethernettester", "/api/network", "/api/occupancy", "/api/proximity",
+				"/api/relay", "/api/sensors", "/api/tvos", "/api/export/climateEvents",
+				"/api/export/environmentalGatewayEvents", "/api/export/doorEvents", "/api/export/motionEvents",
+				"/api/export/proximityEvents", "/api/export/proximityLocomotionEvents", "/api/export/uptime",
+				"/api/export/diagnostic", "/api/export/inventory"},
+			USEndpoint: "https://api-devices.rhombussystems.com",
+			EUEndpoint: "https://api-devices.eu.rhombussystems.com",
+			Flag:       "devices-endpoint-url",
+			EnvVar:     "RHOMBUS_DEVICES_ENDPOINT_URL",
+			ProfileKey: "devices_endpoint_url",
+		},
 	}
 	if len(Services) != len(want) {
 		t.Fatalf("len(Services) = %d, want %d", len(Services), len(want))
@@ -114,6 +128,10 @@ func TestServiceEndpointForRegion(t *testing.T) {
 		{BillingService, RegionEU, "https://api-billing.eu.rhombussystems.com"},
 		{BillingService, "", "https://api-billing.rhombussystems.com"},
 		{BillingService, "ap", "https://api-billing.rhombussystems.com"},
+		{DevicesService, RegionUS, "https://api-devices.rhombussystems.com"},
+		{DevicesService, RegionEU, "https://api-devices.eu.rhombussystems.com"},
+		{DevicesService, "", "https://api-devices.rhombussystems.com"},
+		{DevicesService, "ap", "https://api-devices.rhombussystems.com"},
 	} {
 		if got := tc.svc.EndpointForRegion(tc.region); got != tc.want {
 			t.Errorf("%s.EndpointForRegion(%q) = %q, want %q", tc.svc.Name, tc.region, got, tc.want)
@@ -213,6 +231,59 @@ func TestServiceServes(t *testing.T) {
 		{"/api/export/audit", ""},
 		{"/api/export/deviceLicensesV2", ""},
 		{"/api/export/devicelicenses", ""},
+
+		{"/api/ble/getBleDevices", "devices"},
+		{"/api/ble", "devices"},
+		{"/api/button/getButtonEventsForButton", "devices"},
+		{"/api/climate/getClimateEventsForSensor", "devices"},
+		{"/api/climate", "devices"},
+		{"/api/deviceconfig/getFacetedConfig", "devices"},
+		{"/api/deviceconfig", "devices"},
+		{"/api/ethernettester/x", "devices"},
+		{"/api/network/x", "devices"},
+		{"/api/occupancy/getOccupancyEventsForSensor", "devices"},
+		{"/api/proximity/getLocomotionEventsForTag", "devices"},
+		{"/api/relay/addThirdPartyCameraViaOnvif", "devices"},
+		{"/api/relay/x/y", "devices"},
+		{"/api/sensors/getFootageSensorSeekpointsForSensor", "devices"},
+		{"/api/tvos/getTvOsConfigs", "devices"},
+		{"/api/tvos", "devices"},
+		{"/api/buttons/x", ""},
+		{"/api/Climate/x", ""},
+		{"/api/deviceconfigV2/x", ""},
+		{"/api/networks/x", ""},
+		{"/api/relays/x", ""},
+		{"/api/sensor/x", ""},
+		{"/api/sensorsV2/x", ""},
+		{"/api/camera/relay/x", ""},
+		{"/api/door/climate/x", ""},
+		// Of /api/device only health and label are devices'.
+		{"/api/device/health/getDeviceHealthTracking", "devices"},
+		{"/api/device/health", "devices"},
+		{"/api/device/label/addDeviceLabel", "devices"},
+		{"/api/device/label", "devices"},
+		{"/api/device", ""},
+		{"/api/device/getDevices", ""},
+		{"/api/device/healthV2/x", ""},
+		{"/api/device/labels/x", ""},
+		{"/api/device/Health/x", ""},
+		// Of /api/export only these nine exports are devices'; the device licenses export stays billing's.
+		{"/api/export/climateEvents", "devices"},
+		{"/api/export/environmentalGatewayEvents", "devices"},
+		{"/api/export/doorEvents", "devices"},
+		{"/api/export/motionEvents", "devices"},
+		{"/api/export/proximityEvents", "devices"},
+		{"/api/export/proximityLocomotionEvents", "devices"},
+		{"/api/export/uptime", "devices"},
+		{"/api/export/diagnostic", "devices"},
+		{"/api/export/inventory", "devices"},
+		{"/api/export/inventory/x", "devices"},
+		{"/api/export/peopleCountEvents", ""},
+		{"/api/export/vehicleEvents", ""},
+		{"/api/export/countReports", ""},
+		{"/api/export/doorEventsV2", ""},
+		{"/api/export/proximity", ""},
+		{"/api/export/Uptime", ""},
 
 		{"/api/camera/getMinimalCameraStateList", ""},
 		{"", ""},
@@ -420,7 +491,8 @@ func TestServiceEndpointNamedProfile(t *testing.T) {
 
 func TestServiceEndpointFor(t *testing.T) {
 	cfg := Config{ServiceEndpoints: map[string]string{"component": "https://c.example", "search": "https://s.example",
-		"guest": "https://g.example", "integrations": "https://i.example", "billing": "https://b.example"}}
+		"guest": "https://g.example", "integrations": "https://i.example", "billing": "https://b.example",
+		"devices": "https://d.example"}}
 	for _, tc := range []struct{ path, want string }{
 		{"/api/component/findAccessControlledDoors", "https://c.example"},
 		{"/api/search/searchLicensePlates", "https://s.example"},
@@ -437,7 +509,14 @@ func TestServiceEndpointFor(t *testing.T) {
 		{"/api/billing/subscription/getSubscription", "https://b.example"},
 		{"/api/export/deviceLicenses", "https://b.example"},
 		{"/api/export/deviceLicenses/x", "https://b.example"},
-		{"/api/export/users", ""},    // not billing's: main endpoint
+		{"/api/export/users", ""}, // neither billing's nor devices': main endpoint
+		{"/api/relay/getRelays", "https://d.example"},
+		{"/api/climate/getClimateEventsForSensor", "https://d.example"},
+		{"/api/device/health/getDeviceHealthTracking", "https://d.example"},
+		{"/api/device/label/addDeviceLabel", "https://d.example"},
+		{"/api/device/getDevices", ""}, // not devices': main endpoint
+		{"/api/export/uptime", "https://d.example"},
+		{"/api/export/inventory", "https://d.example"},
 		{"/api/robot/getConfig", ""}, // no robot endpoint resolved
 		{"/api/camera/getMinimalCameraStateList", ""},
 	} {
@@ -461,6 +540,7 @@ func TestIsServiceFlag(t *testing.T) {
 		{"guest-endpoint-url", true},
 		{"integrations-endpoint-url", true},
 		{"billing-endpoint-url", true},
+		{"devices-endpoint-url", true},
 		{"endpoint-url", false},
 		{"license-plate", false},
 	} {
@@ -481,6 +561,7 @@ func TestServiceFlagUsage(t *testing.T) {
 		{GuestService, "Override endpoint URL for /api/guestmanagement*, /api/guestExternal* and /api/kiosk* calls (default: the region's guest host)"},
 		{IntegrationsService, "Override endpoint URL for /api/integrations* and /api/boulevard* calls except /api/integrations/accessControl* (default: the region's integrations host)"},
 		{BillingService, "Override endpoint URL for /api/billing/subscription*, /api/customer*, /api/invoice*, /api/license* and /api/export/deviceLicenses* calls (default: the region's billing host)"},
+		{DevicesService, "Override endpoint URL for /api/ble*, /api/button*, /api/climate*, /api/device/health*, /api/device/label*, /api/deviceconfig*, /api/ethernettester*, /api/network*, /api/occupancy*, /api/proximity*, /api/relay*, /api/sensors*, /api/tvos*, /api/export/climateEvents*, /api/export/environmentalGatewayEvents*, /api/export/doorEvents*, /api/export/motionEvents*, /api/export/proximityEvents*, /api/export/proximityLocomotionEvents*, /api/export/uptime*, /api/export/diagnostic* and /api/export/inventory* calls (default: the region's devices host)"},
 	} {
 		if got := tc.svc.FlagUsage(); got != tc.want {
 			t.Errorf("%s.FlagUsage() = %q, want %q", tc.svc.Name, got, tc.want)
