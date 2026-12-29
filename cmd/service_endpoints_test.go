@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// Commands calling a service with its own host (component, search, robot, guest, integrations, billing) go straight to that host through the root
+// Commands calling a service with its own host (component, search, robot, guest, integrations, billing, devices) go straight to that host through the root
 // command's flags and env vars, with no change to the generated code; other commands, and service commands under a
 // custom --endpoint-url with no service endpoint, stay on the main endpoint. The global flags are never sent in the
 // request body.
@@ -22,6 +22,7 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 		"guest":        "RHOMBUS_GUEST_ENDPOINT_URL",
 		"integrations": "RHOMBUS_INTEGRATIONS_ENDPOINT_URL",
 		"billing":      "RHOMBUS_BILLING_ENDPOINT_URL",
+		"devices":      "RHOMBUS_DEVICES_ENDPOINT_URL",
 	}
 	for _, env := range []string{"RHOMBUS_API_KEY", "RHOMBUS_PROFILE", "RHOMBUS_OUTPUT", "RHOMBUS_ENDPOINT_URL", "CLAUDECODE"} {
 		t.Setenv(env, "")
@@ -34,7 +35,7 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 	// would mask a global flag leaking into the request body.
 	resetFlags := func() {
 		for _, f := range []string{"api-key", "endpoint-url", "component-endpoint-url", "search-endpoint-url", "robot-endpoint-url",
-			"guest-endpoint-url", "integrations-endpoint-url", "billing-endpoint-url"} {
+			"guest-endpoint-url", "integrations-endpoint-url", "billing-endpoint-url", "devices-endpoint-url"} {
 			_ = rootCmd.PersistentFlags().Set(f, "")
 		}
 	}
@@ -56,13 +57,15 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 			_, _ = w.Write([]byte(`{}`))
 		}))
 	}
-	mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv := server("main"),
-		server("component"), server("search"), server("robot"), server("guest"), server("integrations"), server("billing")
-	for _, s := range []*httptest.Server{mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv} {
+	mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv, devicesSrv := server("main"),
+		server("component"), server("search"), server("robot"), server("guest"), server("integrations"), server("billing"),
+		server("devices")
+	for _, s := range []*httptest.Server{mainSrv, componentSrv, searchSrv, robotSrv, guestSrv, integrationsSrv, billingSrv,
+		devicesSrv} {
 		defer s.Close()
 	}
 	serviceURL := map[string]string{"component": componentSrv.URL, "search": searchSrv.URL, "robot": robotSrv.URL,
-		"guest": guestSrv.URL, "integrations": integrationsSrv.URL, "billing": billingSrv.URL}
+		"guest": guestSrv.URL, "integrations": integrationsSrv.URL, "billing": billingSrv.URL, "devices": devicesSrv.URL}
 
 	const (
 		doorLabel    = "/api/component/addAccessControlledDoorLabel"
@@ -79,6 +82,11 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 		notifySet    = "/api/customer/updateCurrentUserNotificationSettings"
 		deviceLicExp = "/api/export/deviceLicenses"
 		usersExport  = "/api/export/users"
+		nvrs         = "/api/relay/getMinimalNVRStateList"
+		deviceLabels = "/api/device/label/findDeviceLabelsByOrg"
+		healthOff    = "/api/device/health/findDevicesWithDisabledHealthTrackingByOrg"
+		uptimeExport = "/api/export/uptime"
+		peopleExport = "/api/export/peopleCountEvents"
 		cameras      = "/api/camera/getMinimalCameraStateList"
 	)
 	doorCmd := []string{"component", "add-access-controlled-door-label"}
@@ -95,11 +103,17 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 	notifySetCmd := []string{"user", "update-current-user-notification-settings"} // user group, /api/customer path
 	deviceLicExpCmd := []string{"export", "export-device-licenses"}
 	usersExportCmd := []string{"export", "export-users"} // not billing's: main endpoint
+	nvrsCmd := []string{"relay", "get-minimal-n-v-r-state-list"}
+	deviceLabelsCmd := []string{"device-label", "find-device-labels-by-org"}
+	healthOffCmd := []string{"device-health", "find-devices-with-disabled-health-tracking-by-org"}
+	uptimeExportCmd := []string{"export", "export-uptime"}
+	peopleExportCmd := []string{"export", "export-people-count-events"} // not devices': main endpoint
 	cameraCmd := []string{"camera", "get-minimal-camera-state-list"}
 
 	withFlags := []string{"--api-key", "k", "--endpoint-url", mainSrv.URL, "--component-endpoint-url", componentSrv.URL,
 		"--search-endpoint-url", searchSrv.URL, "--robot-endpoint-url", robotSrv.URL, "--guest-endpoint-url", guestSrv.URL,
-		"--integrations-endpoint-url", integrationsSrv.URL, "--billing-endpoint-url", billingSrv.URL}
+		"--integrations-endpoint-url", integrationsSrv.URL, "--billing-endpoint-url", billingSrv.URL,
+		"--devices-endpoint-url", devicesSrv.URL}
 	customOnly := []string{"--api-key", "k", "--endpoint-url", mainSrv.URL}
 
 	for _, tc := range []struct {
@@ -123,6 +137,11 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 		{"user command on /api/customer, flag", notifySetCmd, withFlags, "", "billing", notifySet},
 		{"device licenses export command, flag", deviceLicExpCmd, withFlags, "", "billing", deviceLicExp},
 		{"other export command, flag", usersExportCmd, withFlags, "", "main", usersExport},
+		{"relay command, flag", nvrsCmd, withFlags, "", "devices", nvrs},
+		{"device label command, flag", deviceLabelsCmd, withFlags, "", "devices", deviceLabels},
+		{"device health command, flag", healthOffCmd, withFlags, "", "devices", healthOff},
+		{"uptime export command, flag", uptimeExportCmd, withFlags, "", "devices", uptimeExport},
+		{"people count export command, flag", peopleExportCmd, withFlags, "", "main", peopleExport},
 		{"non-service command", cameraCmd, withFlags, "", "main", cameras},
 		{"eventSearch v1 command", v1SeekpointsCmd, withFlags, "", "main", v1Seekpoints},
 
@@ -136,11 +155,16 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 		{"license command, env var", licensesCmd, customOnly, "billing", "billing", licenses},
 		{"device licenses export command, env var", deviceLicExpCmd, customOnly, "billing", "billing", deviceLicExp},
 		{"other export command, billing env var", usersExportCmd, customOnly, "billing", "main", usersExport},
+		{"relay command, env var", nvrsCmd, customOnly, "devices", "devices", nvrs},
+		{"uptime export command, env var", uptimeExportCmd, customOnly, "devices", "devices", uptimeExport},
+		{"device licenses export command, devices env var", deviceLicExpCmd, customOnly, "devices", "main", deviceLicExp},
+		{"people count export command, devices env var", peopleExportCmd, customOnly, "devices", "main", peopleExport},
 		// One service's env var does not move another service's calls.
 		{"robot env var, search command", platesCmd, customOnly, "robot", "main", plates},
 		{"search env var, component command", doorCmd, customOnly, "search", "main", doorLabel},
 		{"guest env var, robot command", robotCmd, customOnly, "guest", "main", robotConfig},
 		{"billing env var, integrations command", webhookCmd, customOnly, "billing", "main", webhook},
+		{"devices env var, billing command", licensesCmd, customOnly, "devices", "main", licenses},
 
 		{"custom endpoint, no component endpoint", doorCmd, customOnly, "", "main", doorLabel},
 		{"custom endpoint, no component endpoint, elevator", elevatorCmd, customOnly, "", "main", elevator},
@@ -151,6 +175,8 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 		{"custom endpoint, no integrations endpoint", webhookCmd, customOnly, "", "main", webhook},
 		{"custom endpoint, no billing endpoint", licensesCmd, customOnly, "", "main", licenses},
 		{"custom endpoint, no billing endpoint, device licenses export", deviceLicExpCmd, customOnly, "", "main", deviceLicExp},
+		{"custom endpoint, no devices endpoint", nvrsCmd, customOnly, "", "main", nvrs},
+		{"custom endpoint, no devices endpoint, uptime export", uptimeExportCmd, customOnly, "", "main", uptimeExport},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer resetFlags()
@@ -177,7 +203,7 @@ func TestCommandsUseServiceEndpoints(t *testing.T) {
 				t.Fatalf("requests = %+v, want one to %s%s", hits, tc.wantHost, tc.wantPath)
 			}
 			for _, k := range []string{"componentEndpointUrl", "searchEndpointUrl", "robotEndpointUrl", "guestEndpointUrl",
-				"integrationsEndpointUrl", "billingEndpointUrl", "endpointUrl", "apiKey"} {
+				"integrationsEndpointUrl", "billingEndpointUrl", "devicesEndpointUrl", "endpointUrl", "apiKey"} {
 				if _, ok := hits[0].body[k]; ok {
 					t.Errorf("request body carries global flag %q: %v", k, hits[0].body)
 				}
